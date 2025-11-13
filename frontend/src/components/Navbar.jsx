@@ -12,33 +12,79 @@ export default function Navbar(){
     navigate("/login");
   }
 
-  return (
-    <nav className="bg-white shadow">
-      <div className="container mx-auto px-4 py-3 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-teal-500 to-cyan-400 flex items-center justify-center text-white font-bold">iR</div>
-          <div>
-            <div className="font-semibold text-lg">iRail</div>
-            <div className="text-xs text-gray-500">Next-gen train booking</div>
-          </div>
-        </Link>
+  const currentDate = new Date().toLocaleDateString('en-GB', { 
+    day: '2-digit', 
+    month: 'short', 
+    year: 'numeric' 
+  });
+  const currentTime = new Date().toLocaleTimeString('en-GB', { 
+    hour: '2-digit', 
+    minute: '2-digit', 
+    second: '2-digit' 
+  });
 
-        <div className="flex items-center gap-4">
-          <Link to="/" className="text-sm text-gray-700 hover:text-black">Trains</Link>
-          {token ? (
-            <>
-              <Link to="/my-tickets" className="text-sm text-gray-700 hover:text-black">My Tickets</Link>
-              {user?.role === "admin" && <Link to="/admin" className="text-sm text-gray-700 hover:text-black">Admin</Link>}
-              <button onClick={logout} className="ml-2 bg-red-500 text-white px-3 py-1 rounded">Logout</button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="text-sm text-gray-700 hover:text-black">Login</Link>
-              <Link to="/register" className="ml-2 bg-teal-500 text-white px-3 py-1 rounded text-sm">Register</Link>
-            </>
-          )}
+  return (
+    <>
+      {/* Top Header Bar - IRCTC Style */}
+      <div className="bg-blue-900 text-white text-xs py-1">
+        <div className="container mx-auto px-4 flex items-center justify-between">
+          <div className="flex items-center gap-6">
+            <Link to="/" className="flex items-center gap-2">
+              <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center">
+                <span className="text-blue-900 font-bold text-sm">IR</span>
+              </div>
+              <span className="font-semibold">IRCTC</span>
+            </Link>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            <span>{currentDate} [{currentTime}]</span>
+            <span>हिंदी</span>
+            <span>A A A</span>
+          </div>
         </div>
       </div>
-    </nav>
+
+      {/* Main Navigation Bar */}
+      <nav className="bg-white shadow-md border-b-2 border-blue-600">
+        <div className="container mx-auto px-4">
+          {/* Primary Navigation */}
+          <div className="flex items-center justify-between py-2">
+            <div className="flex items-center gap-6">
+              <Link to="/" className="text-blue-600 hover:text-blue-800 font-semibold">HOME</Link>
+              <Link to="/" className="text-orange-600 hover:text-orange-800 font-semibold">TRAINS</Link>
+              <Link to="/" className="text-gray-700 hover:text-blue-600">BUSES</Link>
+              <Link to="/" className="text-gray-700 hover:text-blue-600">FLIGHTS</Link>
+              <Link to="/" className="text-gray-700 hover:text-blue-600">HOTELS</Link>
+              <Link to="/" className="text-gray-700 hover:text-blue-600">HOLIDAYS</Link>
+            </div>
+
+            <div className="flex items-center gap-4">
+              {token ? (
+                <>
+                  <Link to="/my-tickets" className="text-gray-700 hover:text-blue-600 text-sm">MY TICKETS</Link>
+                  {user?.role === "admin" && (
+                    <Link to="/admin" className="text-gray-700 hover:text-blue-600 text-sm">ADMIN</Link>
+                  )}
+                  <button 
+                    onClick={logout} 
+                    className="bg-red-600 text-white px-4 py-1 rounded text-sm hover:bg-red-700"
+                  >
+                    LOGOUT
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" className="text-gray-700 hover:text-blue-600 text-sm font-semibold">LOGIN</Link>
+                  <Link to="/register" className="bg-green-600 text-white px-4 py-1 rounded text-sm hover:bg-green-700 font-semibold">
+                    REGISTER
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </nav>
+    </>
   );
 }

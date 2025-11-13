@@ -4,6 +4,7 @@ import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import TrainDetails from "./pages/TrainDetails";
 import Book from "./pages/Book";
 import MyTickets from "./pages/MyTickets";
 import Admin from "./pages/Admin";
@@ -11,13 +12,16 @@ import RequireAuth from "./components/RequireAuth";
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
+    <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main className="container mx-auto px-4 py-8">
+      <main>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+
+          {/* Public train details - no auth required for viewing */}
+          <Route path="/train/:trainId" element={<TrainDetails />} />
 
           <Route path="/book/:trainId" element={
             <RequireAuth>

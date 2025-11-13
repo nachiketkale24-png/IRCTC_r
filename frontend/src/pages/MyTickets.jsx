@@ -5,8 +5,15 @@ export default function MyTickets(){
   const [tickets, setTickets] = useState([]);
   useEffect(()=>{
     api.get("/api/tickets/me")
-      .then(r => setTickets(r.data))
-      .catch(()=>{});
+      .then(r => {
+        // Handle new response format: { success: true, data: [...] }
+        const ticketsData = r.data.data || r.data;
+        setTickets(Array.isArray(ticketsData) ? ticketsData : []);
+      })
+      .catch((err) => {
+        console.error("Error fetching tickets:", err);
+        setTickets([]);
+      });
   }, []);
 
   async function cancel(id){
@@ -28,9 +35,9 @@ export default function MyTickets(){
           {tickets.map(t => (
             <div key={t._id} className="bg-white p-4 rounded shadow flex justify-between items-center">
               <div>
-                <div className="text-sm text-gray-500">{t.train_id?.train_name}</div>
+                <div className="text-sm text-gray-500">{t.train_id?.train_name || t.train_name}</div>
                 <div className="font-medium">{t.class_type} — PNR: {t.pnr}</div>
-                <div className="text-sm text-gray-600">{new Date(t.tdate).toLocaleDateString()}</div>
+                <div className="text-sm text-gray-600">{new Date(t.journey_date || t.tdate).toLocaleDateString()}</div>
               </div>
               <div className="flex gap-2">
                 <button onClick={()=>cancel(t._id)} className="bg-red-500 text-white px-3 py-1 rounded">Cancel</button>
