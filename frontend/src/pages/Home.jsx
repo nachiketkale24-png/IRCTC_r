@@ -4,6 +4,7 @@ import api from "../services/api";
 
 export default function Home(){
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("booking"); // "booking" or "pnr"
   const [fromStation, setFromStation] = useState("");
   const [toStation, setToStation] = useState("");
   const [journeyDate, setJourneyDate] = useState("");
@@ -19,6 +20,12 @@ export default function Home(){
   const [loading, setLoading] = useState(false);
   const [searchResults, setSearchResults] = useState([]);
   const [showResults, setShowResults] = useState(false);
+  
+  // PNR Status states
+  const [pnrNumber, setPnrNumber] = useState("");
+  const [pnrLoading, setPnrLoading] = useState(false);
+  const [pnrData, setPnrData] = useState(null);
+  const [pnrError, setPnrError] = useState("");
 
   // Set default date to today
   useEffect(() => {
@@ -66,23 +73,52 @@ export default function Home(){
   };
 
   const handleSearch = async () => {
+    if (!fromStation || !toStation) {
+      alert("Please select both source and destination stations");
+      return;
+    }
+
     setLoading(true);
     try {
-      // For now, show all trains since we have randomly generated data
-      // In production, this would filter by actual routes
+      // Extract station codes or names from the input
+      const fromCode = fromStation.split(' - ')[0].trim();
+      const toCode = toStation.split(' - ')[0].trim();
+      const fromName = fromStation.split(' - ')[1]?.trim() || fromStation;
+      const toName = toStation.split(' - ')[1]?.trim() || toStation;
+
       const response = await api.get("/api/trains", {
         params: {
-          limit: 50,
+          limit: 500,
           date: journeyDate
         }
       });
 
-      const trains = response.data.data || [];
-      setSearchResults(trains);
+      const allTrains = response.data.data || [];
+      
+      // Filter trains based on source and destination
+      const filteredTrains = allTrains.filter(train => {
+        const sourceCode = train.source_station?.code || '';
+        const sourceName = train.source_station?.name || '';
+        const destCode = train.destination_station?.code || '';
+        const destName = train.destination_station?.name || '';
+        
+        // Check if train goes from source to destination
+        const hasSource = sourceCode.toLowerCase().includes(fromCode.toLowerCase()) || 
+                         sourceName.toLowerCase().includes(fromName.toLowerCase()) ||
+                         sourceName.toLowerCase().includes(fromCode.toLowerCase());
+        
+        const hasDest = destCode.toLowerCase().includes(toCode.toLowerCase()) || 
+                       destName.toLowerCase().includes(toName.toLowerCase()) ||
+                       destName.toLowerCase().includes(toCode.toLowerCase());
+        
+        return hasSource && hasDest;
+      });
+
+      setSearchResults(filteredTrains);
       setShowResults(true);
       
-      if (trains.length === 0) {
-        alert("No trains available at the moment");
+      if (filteredTrains.length === 0) {
+        alert(`No trains found from ${fromStation} to ${toStation}`);
       }
     } catch (error) {
       alert(error.response?.data?.message || "Error searching trains");
@@ -97,25 +133,194 @@ export default function Home(){
     navigate(`/train/${trainId}`);
   };
 
+  const handlePNRCheck = async () => {
+    if (!pnrNumber || pnrNumber.length !== 10) {
+      setPnrError("Please enter a valid 10-digit PNR number");
+      return;
+    }
+
+    setPnrLoading(true);
+    setPnrError("");
+    setPnrData(null);
+
+    try {
+      const response = await api.get(`/api/pnr/${pnrNumber}`);
+      setPnrData(response.data.data || response.data);
+    } catch (error) {
+      setPnrError(error.response?.data?.message || "PNR not found or invalid");
+      setPnrData(null);
+    } finally {
+      setPnrLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Main Content Area - IRCTC Style */}
       <div className="container mx-auto px-4 py-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Left Side - Booking Form */}
+          {/* Left Side - Booking Form / PNR Status */}
           <div className="bg-white rounded-lg shadow-lg p-6">
             {/* Tabs */}
             <div className="flex gap-2 mb-4 border-b">
-              <button className="px-4 py-2 text-sm font-semibold text-gray-600">PNR STATUS</button>
-              <button className="px-4 py-2 text-sm font-semibold text-orange-600 border-b-2 border-orange-600">
-                CHARTS / VACANCY
+              <button 
+                onClick={() => setActiveTab("pnr")}
+                className={`px-4 py-2 text-sm font-semibold ${
+                  activeTab === "pnr" 
+                    ? "text-orange-600 border-b-2 border-orange-600" 
+                    : "text-gray-600 hover:text-orange-600"
+                }`}
+              >
+                PNR STATUS
+              </button>
+              <button 
+                onClick={() => setActiveTab("booking")}
+                className={`px-4 py-2 text-sm font-semibold ${
+                  activeTab === "booking" 
+                    ? "text-orange-600 border-b-2 border-orange-600" 
+                    : "text-gray-600 hover:text-orange-600"
+                }`}
+              >
+                BOOK TICKET
               </button>
             </div>
 
-            <h2 className="text-2xl font-bold text-gray-800 mb-6">BOOK TICKET</h2>
+            {/* PNR Status Tab */}
+            {activeTab === "pnr" && (
+              <div>
+                <h2 className="text-2xl font-bold text-gray-800 mb-6">PNR STATUS</h2>
+                
+                <div className="mb-4">
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Enter 10 Digit PNR Number
+                  </label>
+                  <input
+                    type="text"
+                    value={pnrNumber}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '').slice(0, 10);
+                      setPnrNumber(value);
+                      setPnrError("");
+                    }}
+                    placeholder="Enter PNR Number"
+                    maxLength={10}
+                    className="w-full p-3 border-2 border-gray-300 rounded focus:border-blue-600 focus:outline-none text-lg font-mono"
+                  />
+                  {pnrError && (
+                    <p className="text-red-600 text-sm mt-2">{pnrError}</p>
+                  )}
+                </div>
 
-            {/* From Station */}
-            <div className="mb-4">
+                <button
+                  onClick={handlePNRCheck}
+                  disabled={pnrLoading}
+                  className="w-full bg-orange-600 text-white py-3 rounded font-semibold text-lg hover:bg-orange-700 disabled:bg-gray-400"
+                >
+                  {pnrLoading ? "Checking..." : "Get Status"}
+                </button>
+
+                {/* PNR Status Display */}
+                {pnrData && (
+                  <div className="mt-6 border-2 border-green-500 rounded-lg p-4 bg-green-50">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-xl font-bold text-gray-800">PNR: {pnrData.pnr}</h3>
+                      <span className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                        pnrData.booking_status === "confirmed" || pnrData.status === "confirmed"
+                          ? "bg-green-600 text-white"
+                          : pnrData.booking_status === "cancelled" || pnrData.status === "cancelled"
+                          ? "bg-red-600 text-white"
+                          : "bg-yellow-600 text-white"
+                      }`}>
+                        {(pnrData.booking_status || pnrData.status || "N/A").toUpperCase()}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-xs text-gray-500">Train Number</p>
+                          <p className="font-semibold">
+                            {pnrData.train_id?.train_number || pnrData.train_number || "N/A"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">Train Name</p>
+                          <p className="font-semibold">
+                            {pnrData.train_id?.train_name || pnrData.train_name || "N/A"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-xs text-gray-500">From</p>
+                          <p className="font-semibold">{pnrData.from_station || "N/A"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">To</p>
+                          <p className="font-semibold">{pnrData.to_station || "N/A"}</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-xs text-gray-500">Journey Date</p>
+                          <p className="font-semibold">
+                            {pnrData.journey_date 
+                              ? new Date(pnrData.journey_date).toLocaleDateString('en-IN')
+                              : "N/A"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">Class</p>
+                          <p className="font-semibold">{pnrData.class_type || "N/A"}</p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-gray-500 mb-2">Passengers</p>
+                        <div className="space-y-2">
+                          {pnrData.passengers?.map((passenger, idx) => (
+                            <div key={idx} className="bg-white p-3 rounded border border-gray-200">
+                              <div className="flex justify-between items-center">
+                                <div>
+                                  <p className="font-semibold">{passenger.name}</p>
+                                  <p className="text-sm text-gray-600">
+                                    {passenger.age} yrs | {passenger.gender}
+                                  </p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="text-sm font-semibold text-blue-600">
+                                    {passenger.seat_number || passenger.berth_preference || "N/A"}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-gray-300">
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-700 font-semibold">Total Fare:</span>
+                          <span className="text-2xl font-bold text-orange-600">
+                            ₹{pnrData.total_fare || 0}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Book Ticket Tab */}
+            {activeTab === "booking" && (
+              <>
+                <h2 className="text-2xl font-bold text-gray-800 mb-6">BOOK TICKET</h2>
+
+                {/* From Station */}
+                <div className="mb-4">
               <label className="block text-sm font-semibold text-gray-700 mb-2">From</label>
               <div className="relative">
                 <input
@@ -275,6 +480,8 @@ export default function Home(){
             <p className="text-xs text-gray-500 mt-4">
               Please download official IRCTC Rail Connect Apps only from Google Play Store or Apple App Store.
             </p>
+              </>
+            )}
           </div>
 
           {/* Right Side - Train Image Background */}
@@ -342,8 +549,8 @@ export default function Home(){
                           <div className="mt-4 flex items-center gap-4">
                             <div>
                               <p className="text-sm text-gray-500">From</p>
-                              <p className="font-semibold">{train.source?.name || train.source_station?.name}</p>
-                              <p className="text-sm text-gray-600">{train.source?.departure_time || "06:00"}</p>
+                              <p className="font-semibold">{train.source_station?.name}</p>
+                              <p className="text-sm text-gray-600">{train.route_stations?.[0]?.departure_time || "06:00"}</p>
                             </div>
                             <div className="flex-1 text-center">
                               <p className="text-sm text-gray-500">Duration</p>
@@ -356,8 +563,8 @@ export default function Home(){
                             </div>
                             <div>
                               <p className="text-sm text-gray-500">To</p>
-                              <p className="font-semibold">{train.destination?.name || train.destination_station?.name}</p>
-                              <p className="text-sm text-gray-600">{train.destination?.arrival_time || "18:00"}</p>
+                              <p className="font-semibold">{train.destination_station?.name}</p>
+                              <p className="text-sm text-gray-600">{train.route_stations?.[train.route_stations.length - 1]?.arrival_time || "18:00"}</p>
                             </div>
                           </div>
                         </div>
